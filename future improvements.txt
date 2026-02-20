@@ -1,0 +1,65 @@
+Improvements for Restaurant Assistant
+1. AI & Intelligence
+Improvement	Details
+Switch LLM to Claude	Your project uses Gemini 2.0 Flash — Claude (Sonnet/Opus) offers superior structured output, tool use, and multi-turn context handling, which maps better to order management workflows
+Tool/Function Calling for Orders	Instead of parsing LLM free-text for orders, use structured function calling — e.g., add_to_cart(item, qty) — far more reliable than fuzzy matching
+Conversation Memory Persistence	Currently chat history lives in localStorage (client-side only). Move it to the backend database per session for cross-device continuity and analytics
+Multi-modal Menu Queries	Let users upload a photo ("what's in this dish?") using Gemini's vision capability or Claude's image input
+Smarter Recommendations	Personalize suggestions using past order history within a session, dietary preferences, and time-of-day context
+Confidence Scoring on Intent	The router classifies intent but doesn't expose confidence — if low-confidence, fall back gracefully instead of committing to a wrong intent
+2. Security & Reliability
+Improvement	Details
+Authentication	There's no auth — anyone can place orders. Add JWT-based auth or at minimum a simple PIN/table-code system
+Rate Limiting	Add express-rate-limit to /api/chat to prevent LLM abuse
+Input Validation	Add zod schemas to validate all incoming request bodies before they reach the LangGraph pipeline
+API Key Protection	The Google API key is only protected by .gitignore — consider adding secret scanning (e.g., git-secrets) to the workflow
+Helmet.js	Add helmet middleware for standard HTTP security headers (CSP, HSTS, etc.)
+3. Backend Architecture
+Improvement	Details
+Structured Logging	Replace console.log with pino or winston for structured, level-aware logging with request IDs
+Database Migrations	SQLite schema is defined in database.ts as raw SQL — use a migration tool like drizzle-orm or knex to version schema changes
+PostgreSQL for Production	SQLite is fine for dev, but for production add a Postgres option — SQLite under concurrent requests can lock
+Redis Caching	Cache menu items (they change rarely) and popular embeddings to reduce latency and ChromaDB load
+Health Check Endpoints	Add GET /health that checks DB connectivity, ChromaDB availability, and LLM key validity
+API Versioning	Prefix routes with /api/v1/ to allow non-breaking future changes
+4. Features
+Feature	Details
+Payment Integration	Integrate Stripe to allow customers to pay via the chat — confirmOrder could trigger a payment intent
+Table / QR Code System	Generate QR codes per table that set the session's table number — the assistant then knows who to serve
+Reservation Management	Add a booking flow via the AI assistant with date/time parsing
+Real-time Order Updates (WebSockets)	Kitchen dashboard that receives order events via WebSocket — currently no kitchen-facing view exists
+Allergen & Dietary Filtering	The menu has dietary_tags but they're not surfaced in the chat UI — let users filter by vegan/gluten-free etc.
+Admin Dashboard	A separate /admin route to manage the menu, view all orders, and see analytics (most ordered items, peak hours)
+Nutritional Info	Extend the menu schema to include calories/macros — useful for health-conscious queries
+Multi-language Support	Add i18next for UI localization — valuable for international or tourist-heavy restaurants
+5. Frontend UX
+Improvement	Details
+Loading Skeletons	Replace spinners with skeleton screens for menu items and order history
+Optimistic UI for Orders	Update cart immediately when user adds an item via chat, then reconcile with server response
+Toast Notifications	Show non-blocking toasts (e.g., "Item added to cart") instead of relying on chat messages for order confirmations
+Dark Mode	~800 lines of CSS styling but no dark mode — add a prefers-color-scheme toggle
+Mobile Responsiveness	Test and improve layout on small screens — the multi-panel layout (chat + cart + menu) likely stacks poorly on mobile
+Accessibility (a11y)	Add proper ARIA roles to ChatWindow, MessageBubble, and form elements for screen reader support
+Typing Indicator	Show an animated indicator while the AI is streaming its response (the StreamingIndicator component exists but verify its UX)
+6. Testing
+Improvement	Details
+Unit Tests	Zero tests currently — add vitest for backend services (fuzzy matching, PDF chunking, order logic)
+API Integration Tests	Use supertest to test chat, menu, and order routes end-to-end
+Frontend Component Tests	Add @testing-library/react for ChatWindow, OrderCart, and MenuBrowser
+LLM Response Testing	Use snapshot testing or prompt evaluation tools to catch regressions in intent classification
+E2E Tests	Add Playwright for critical flows: "Browse menu → Chat to order → Confirm order"
+7. DevOps & Infrastructure
+Improvement	Details
+Dockerize All Services	Currently only ChromaDB is in docker-compose.yml — add containers for the backend and frontend
+CI/CD Pipeline	Add GitHub Actions to run tests, type-check, and lint on every PR
+Environment Configs	Add .env.example and separate configs for dev, staging, prod
+Database Backups	Add a cron job or script to back up restaurant.db periodically
+Monitoring	Add basic uptime monitoring and error tracking (Sentry for both frontend and backend)
+Quick Wins (Low effort, high impact)
+Add zod validation to all API routes (~1 day)
+Add helmet + express-rate-limit to the Express server (~1 hour)
+Move conversation history to SQLite (already have a DB, just add a messages table) (~half day)
+Add a GET /health endpoint (~30 min)
+Add vitest and write tests for the fuzzy matching logic (it's complex and bug-prone) (~1 day)
+Surface dietary_tags in the chat — the data exists but is underutilized (~half day)
+The highest-leverage improvements would be: tool/function calling for orders (eliminates the fragile fuzzy-matching + LLM-parsing combo), authentication (critical for production), and moving to Claude (better structured output for order management). Let me know which area you'd like to start with!
